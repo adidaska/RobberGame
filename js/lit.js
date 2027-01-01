@@ -105,6 +105,7 @@ attribute vec2 aRig; attribute vec2 iRun;
 vec3 rotX(vec3 p, float y, float a){ float c = cos(a), s = sin(a); p.y -= y; return vec3(p.x, y + c*p.y - s*p.z, s*p.y + c*p.z); }
 vec3 pose(vec3 p){
   float limb = aRig.x, t = iRun.x, amp = iRun.y;
+  if (amp < 0.) return limb > 2.5 ? rotX(p, 1.42, limb > 3.5 ? 2.75 : 2.0) : p; // caught: hands up
   float side = (limb == 1. || limb == 4.) ? 0. : 3.14159;
   float w = sin(t + side);
   if (limb > .5 && limb < 2.5) {

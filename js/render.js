@@ -85,8 +85,8 @@ export function makeRoad(surf, P, size) {
         if (uReflOn > .5) {
           vec2 uv = vRefl.xy/vRefl.w + N2.xz*vec2(.055, .09)*mix(1., .35, puddle); vec3 r = vec3(0.); float W = 0., lod = mix(3.2, .4, puddle), sp = mix(.05, .008, puddle);
           for (int i = -3; i <= 3; i++) { float w = 1. - abs(float(i))*.22; r += textureLod(uRefl, uv + vec2(0., float(i)*sp), lod).rgb * w; W += w; }
-          outgoingLight = outgoingLight*(1. - F*wet*.7) + min(r/W, vec3(6.)) * (F*1.2 + .20) * wet;
-        } else outgoingLight += texture2D(uLM, (vWP.xz - V.xz*3.)/480. + .5).rgb * (F*.9 + .05) * wet * .55;
+          outgoingLight = outgoingLight*(1. - F*wet*.7) + min(r/W, vec3(1.1)) * (F*.55 + .09) * wet; // capped so puddles never bloom
+        } else outgoingLight += texture2D(uLM, (vWP.xz - V.xz*3.)/480. + .5).rgb * (F*.9 + .05) * wet * .35;
         #include <opaque_fragment>`);
   });
   const g = new THREE.PlaneGeometry(size, size, 1, 1).rotateX(-Math.PI / 2), r = new THREE.Mesh(g, m); r.receiveShadow = true; r.name = 'road'; return r;

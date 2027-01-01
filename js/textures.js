@@ -68,7 +68,7 @@ const HX = [
   ['Rosie\u2019s Diner', 'Pacifico', '#ff8a3c'], ['BARBER', 'Bungee', '#5fe9ff'], ['Drug Store', 'Pacifico', '#7dffb0'], ['RECORDS', 'Limelight', '#ff5fa8'],
   ['Bakery', 'Pacifico', '#ffd25f'], ['PAWN SHOP', 'Bungee', '#ff6a4a'], ['Blue Note', 'Limelight', '#6fa8ff'], ['TAILOR', 'Limelight', '#ffc37a'],
   ['Flowers', 'Pacifico', '#ff8ad0'], ['HARDWARE', 'Bungee', '#ffb347'], ['Cafe', 'Pacifico', '#5fffe0'], ['BOWLING', 'Bungee', '#ff4f6d'],
-  ['RIALTO', 'Limelight', '#ffcf5a'], ['GASOLINE', 'Bungee', '#5fe9ff'], ['Soda Fountain', 'Pacifico', '#ff9ad5'], ['CITY BANK', 'Limelight', '#ffe7a8'],
+  ['RIALTO', 'Limelight', '#ffcf5a'], ['GASOLINE', 'Bungee', '#5fe9ff'], ['Soda Fountain', 'Pacifico', '#ff9ad5'], ['ROAD CLOSED', 'Bungee', '#ff8a3c'],
 ];
 const VX = [['HOTEL', '#ff5a3c'], ['BAR', '#ff4fa0'], ['LOANS', '#ffc14a'], ['JAZZ', '#6fb4ff'], ['STEAKS', '#ff6a3c'], ['DRUGS', '#6dffb4'], ['CINEMA', '#ffd15a'], ['BILLIARDS', '#5fe9ff']];
 const ADS = [
@@ -90,7 +90,10 @@ export async function makeSigns() {
   };
   HX.forEach(([t, f, col], i) => {
     const x = (i % 2) * 512, y = (i >> 1) * 128; g.fillStyle = ['#130c1d', '#0c1420', '#1a0d12'][i % 3]; g.fillRect(x, y, 512, 128);
-    neon(t, x + 256, y + 66, f, 84, col, 440); cell('h' + i, x, y, 512, 128, col);
+    if (t === 'ROAD CLOSED') { // painted board, not neon
+      g.fillStyle = '#f3ead2'; g.fillRect(x, y, 512, 128); g.lineWidth = 8; g.strokeStyle = '#b3261e'; g.strokeRect(x + 9, y + 9, 494, 110); g.fillStyle = '#b3261e'; g.font = '56px "Bungee", Georgia, serif'; g.fillText(t, x + 256, y + 68, 450);
+    } else neon(t, x + 256, y + 66, f, 84, col, 440);
+    cell('h' + i, x, y, 512, 128, col);
   });
   VX.forEach(([t, col], i) => {
     const x = i * 128, y = 1024; g.fillStyle = i % 2 ? '#0d1322' : '#1c0c14'; g.fillRect(x, y, 128, 512);

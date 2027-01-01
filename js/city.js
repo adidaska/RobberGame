@@ -7,7 +7,7 @@ import { SIGNS } from './textures.js';
 import { civilian } from './vehicles.js';
 
 export const P = 64, N = 6, LOT = 21, WALK = 25; // block pitch, blocks per side, half building lot, half kerb line
-export const PLAY = 2 * P + 4;                   // drivable half extent; the outer blocks are backdrop
+export const PLAY = 2 * P + 10.2;                // the barricade line: level with the outer buildings' fronts
 const CH = { c: '#d9dee3', r: .15, m: 1 }, IRON = { c: '#24463c', r: .45, m: .3 }, STONE = { c: '#d8cdb8', r: .8 };
 
 /* ---------- instanced kit ---------- */
@@ -57,7 +57,11 @@ function kit() {
   k.vent = { hi: merge([part(box(1.8, 1.0, 1.3), { c: '#8b949c', r: .5, m: .4, p: [0, .55, 0] }), part(cyl(.45, .45, .12, 14), { c: '#2a2d33', r: .6, p: [0, 1.1, 0] }), part(cyl(.18, .18, 1.6, 8), { c: '#8b949c', r: .4, m: .6, p: [1.5, .8, .3] }), part(cyl(.3, .1, .3, 8), { c: '#8b949c', r: .4, m: .6, p: [1.5, 1.7, .3] })]) };
   k.chimney = { hi: merge([part(box(.9, 1.8, .9), { c: '#8a4636', r: .9, p: [0, .9, 0] }), part(box(1.1, .16, 1.1), { ...STONE, p: [0, 1.8, 0] }), part(cyl(.14, .18, .5, 8), { c: '#b0603f', p: [-.2, 2.1, 0] }), part(cyl(.14, .18, .5, 8), { c: '#b0603f', p: [.22, 2.1, 0] })]) };
   k.aerial = { hi: merge([part(cyl(.03, .03, 3, 5), { c: '#99a', m: .8, p: [0, 1.5, 0] }), ...[2.9, 2.6, 2.3].map((y, i) => part(cyl(.018, .018, 1.7 - i * .3, 4).rotateZ(Math.PI / 2), { c: '#99a', m: .8, p: [0, y, 0] }))]) };
-  k.kerb = { hi: null };
+  // Police sawhorse: striped beam on two A-frames with a red lantern
+  { const legs = [-.95, .95].flatMap((x) => [-1, 1].map((d) => part(box(.09, 1.15, .07), { c: '#d9cdb2', r: .8, p: [x, .54, d * .2], o: [d * -.36, 0, 0] })));
+    const beam = Array.from({ length: 8 }, (_, i) => part(box(.3, .26, .09), { c: i % 2 ? '#f4ecd8' : '#d9481f', r: .6, p: [-1.05 + i * .3, 1.0, 0] }));
+    k.barrier = { hi: merge([...legs, ...beam, part(box(2.1, .1, .06), { c: '#d9cdb2', r: .8, p: [0, .45, 0] }), part(cyl(.08, .1, .07, 10), { c: '#22252b', r: .5, p: [.9, 1.17, 0] }), part(cyl(.075, .075, .16, 10), { c: '#ff2a16', e: 3.5, r: .2, p: [.9, 1.28, 0] }), part(cyl(.03, .09, .07, 10), { c: '#22252b', r: .5, p: [.9, 1.39, 0] })]) }; }
+  k.bollard = { hi: merge([part(cyl(.17, .2, .95, 10), { c: '#f4ecd8', r: .7, p: [0, .48, 0] }), part(cyl(.185, .19, .2, 10), { c: '#d9481f', r: .6, p: [0, .66, 0] }), part(ball(.17, 10, 6), { c: '#f4ecd8', r: .7, p: [0, .95, 0], s: [1, .5, 1] })]) };
   for (const t of ['sedan', 'convertible', 'taxi']) k[t] = { hi: civilian(t), lo: civilian(t, true) };
   k.lamp.lo = merge([part(cyl(.08, .16, 5.4, 5, true), { ...IRON, p: [0, 2.7, 0] }), part(tube(lampPts, .05, 5, 4), IRON), part(cyl(.07, .42, .34, 8, true), { ...IRON, p: [0, 6.15, 1.8] }), part(ball(.17, 6, 4), { c: '#ffd9a0', e: 6, p: [0, 6.03, 1.8] })]);
   { const h = (g) => [part(box(.36, 1.05, .3), { c: '#d99a1c', r: .4 }), part(box(.17, .17, .1), { c: g ? '#35ffa0' : '#ff2a1a', e: g ? 4 : 5, p: [0, g ? -.32 : .32, .14] })];
@@ -184,7 +188,7 @@ export function buildCity(scene, surf, signTex) {
     pads.push({ x, z, s: [LOT * 2 - 2, .1, LOT * 2 - 2], grass: true });
     for (let i = 0; i < 30; i++) { const a = R() * 6.28, r = 7 + R() * 12, s = .9 + R() * .7; put('tree', x + Math.cos(a) * r, .2, z + Math.sin(a) * r, R() * 6, [s, s, s], col(pick(['#4f8a3f', '#7ba03a', '#c9762c', '#3f7a58']))); }
     for (let i = 0; i < 4; i++) put('bench', x + Math.sin(i * 1.571) * 5, .22, z + Math.cos(i * 1.571) * 5, i * 1.571 + Math.PI);
-    stat(x, z, 0, [part(cyl(3, 3.2, .7, 24), { ...STONE, p: [0, .35, 0] }), part(cyl(2.7, 2.7, .05, 24), { c: '#4fe0ff', e: .7, r: .05, p: [0, .7, 0] }), part(cyl(.3, .5, 2, 10), { ...STONE, p: [0, 1.4, 0] }), part(cyl(1.1, .2, .4, 16), { ...STONE, p: [0, 2.3, 0] })]); light(x, z, 11, '#4fe0ff', .9);
+    stat(x, z, 0, [part(cyl(3, 3.2, .7, 24), { ...STONE, p: [0, .35, 0] }), part(cyl(2.7, 2.7, .05, 24), { c: '#4fe0ff', e: .3, r: .05, p: [0, .7, 0] }), part(cyl(.3, .5, 2, 10), { ...STONE, p: [0, 1.4, 0] }), part(cyl(1.1, .2, .4, 16), { ...STONE, p: [0, 2.3, 0] })]); light(x, z, 11, '#4fe0ff', .6);
   }
   const car = (kind, x, z, ry, c) => { put(kind, x, 0, z, ry, [1, 1, 1], col(c)); parked.push({ x, z }); };
 
@@ -219,6 +223,14 @@ export function buildCity(scene, surf, signTex) {
       for (const [t, a] of extra) if (R() < .55) { const [x, z] = at(a, e - (t === 'phone' ? .2 : 0)); put(t, x, .17, z, ry + (t === 'bench' ? Math.PI : 0)); if (t === 'phone') light(x, z, 4, '#9ff0e8', .5); }
       if (!edge || R() < .3) for (const a of [-19.5, -12, -5.5, 1, 7.5, 14]) if (R() < .24 && !(sp === 'corner' && side === 2)) { const [x, z] = at(a, WALK + 1.35); const k = R(); car(k < .6 ? 'sedan' : k < .8 ? 'convertible' : 'taxi', x, z, ry - Math.PI / 2, k >= .8 ? '#f0b429' : pick(CARS)); }
     }
+  }
+
+  // Barricades where the streets leave the patrol area. A gap on each pavement lets robbers slip by.
+  for (let side = 0; side < 4; side++) for (let r = -2; r <= 2; r++) {
+    const ry = side * Math.PI / 2, at = local(0, 0, ry), a = r * P;
+    for (const [da, db] of [[-5.5, .1], [-2.9, -.1], [2.9, -.1], [5.5, .1]]) { const [x, z] = at(a + da, PLAY + db); put('barrier', x, 0, z, ry + Math.PI + da * .012); }
+    { const [x, z] = at(a, PLAY + .25); put('barrier', x, 0, z, ry + Math.PI); const [sx, sz] = at(a, PLAY + .05); sign('h15', sx, 1.85, sz, ry + Math.PI, 2.9, .72, { bright: .42, border: false, glow: 0, depth: .06 }); light(...at(a - 3, PLAY - 1), 7, '#ff4a2a', .7); light(...at(a + 3, PLAY - 1), 7, '#ff4a2a', .7); }
+    for (const d of [-7.9, 7.9, -10.4, 10.4]) { const [x, z] = at(a + d, PLAY); put('bollard', x, .17, z); }
   }
 
   /* ---------- turn the lists into meshes ---------- */

@@ -39,7 +39,8 @@ function robber() {
 }
 
 export class Robbers {
-  constructor(scene, routes) {
+  constructor(scene, routes, onCaught) {
+    this.onCaught = onCaught;
     const n = routes.length, geo = robber(); this.n = n;
     this.run = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
     geo.setAttribute('iRun', this.run);
@@ -50,8 +51,15 @@ export class Robbers {
     const dm = m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     dm.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + RIG).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = pose(transformed);'); };
     scene.add(m);
-    this.list = routes.map((r, i) => ({ ...r, s: r.start, t: i * 1.7, v: 4.2 + (i % 3) * .5, air: null, pos: new THREE.Vector3(), yaw: 0 }));
+    this.list = routes.map((r, i) => ({ ...r, s: r.start, t: i * 1.7, v: 4.2 + (i % 3) * .5, air: null, held: 0, pos: new THREE.Vector3(), yaw: 0 }));
     this.o = new THREE.Object3D();
+  }
+  // Back on the beat, somewhere on the same block but well away from the car
+  respawn(r, car) { const L = r.half * 8; for (let k = 0; k < 8; k++) { r.s += L * .3; if (!car || Math.hypot(this.route(r).x - car.pos.x, this.route(r).z - car.pos.z) > 28) break; } r.air = null; r.held = 0; }
+  route(r) {
+    const h = r.half, L = h * 8, s = ((r.s % L) + L) % L, k = Math.min(3, s / (2 * h) | 0), u = s - k * 2 * h - h;
+    const [x, z, yaw] = [[u, -h, -Math.PI / 2], [h, u, Math.PI], [-u, h, Math.PI / 2], [-h, -u, 0]][k];
+    return { x: r.x + x, z: r.z + z, yaw };
   }
   // Each robber laps a block along its pavement. Smarter behaviour belongs to the chase step.
   update(dt, car) {
@@ -61,18 +69,24 @@ export class Robbers {
         const a = r.air; a.t += dt; a.v.y -= 14 * dt; r.pos.addScaledVector(a.v, dt);
         if (r.pos.y < .1) { r.pos.y = .1; a.v.multiplyScalar(.0); a.spin = 0; }
         o.position.copy(r.pos); o.rotation.set(a.v.y || a.spin ? a.t * 9 : -Math.PI / 2, r.yaw, 0, 'YXZ');
-        if (a.t > 4) { r.air = null; r.s += 80; }
+        if (a.t > 4) this.respawn(r, car);
+      } else if (r.held) {
+        r.held += dt; o.position.copy(r.pos); o.rotation.set(0, r.yaw, 0); if (r.held > 4) this.respawn(r, car);
       } else {
         r.s += r.v * dt; r.t += r.v * dt * 2.35;
-        const h = r.half, L = h * 8, s = ((r.s % L) + L) % L, k = s / (2 * h) | 0, u = s - k * 2 * h - h;
-        const [x, z, yaw] = [[u, -h, -Math.PI / 2], [h, u, Math.PI], [-u, h, Math.PI / 2], [-h, -u, 0]][k];
-        r.pos.set(r.x + x, .17, r.z + z);
+        const { x, z, yaw } = this.route(r), bx = r.pos.x, bz = r.pos.z; r.pos.set(x, .17, z);
         let dy = yaw - r.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.yaw += dy * Math.min(1, dt * 9 || 1);
-        if (car && car.speed > 4 && r.pos.distanceTo(car.pos) < 1.9) { r.air = { t: 0, spin: 1, v: new THREE.Vector3(car.dir.x * car.speed * .7, 6.5, car.dir.z * car.speed * .7) }; }
+        // Touching the car's body always counts: a fast hit knocks him flying, a slow one is an arrest
+        const ex = x - car.pos.x, ez = z - car.pos.z, along = ex * car.dir.x + ez * car.dir.z, across = ex * -car.dir.z + ez * car.dir.x;
+        if (Math.abs(along) < 3.0 && Math.abs(across) < 1.3) {
+          if (Math.abs(car.speed) > 3.5) r.air = { t: 0, spin: 1, v: new THREE.Vector3(car.dir.x * car.speed * .7, 6.5, car.dir.z * car.speed * .7) };
+          else { r.held = .001; if (Math.hypot(bx - x, bz - z) < 1) r.pos.set(bx, .17, bz); }
+          this.onCaught?.(!!r.air);
+        }
         o.position.copy(r.pos); o.rotation.set(0, r.yaw, 0);
       }
       o.scale.setScalar(1.06); o.updateMatrix(); this.mesh.setMatrixAt(i, o.matrix);
-      this.run.setXY(i, r.t, r.air ? .5 : 1);
+      this.run.setXY(i, r.t, r.held ? -1 : r.air ? .5 : 1);
     });
     this.mesh.instanceMatrix.needsUpdate = true; this.run.needsUpdate = true;
   }

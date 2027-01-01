@@ -27,7 +27,9 @@ async function start() {
   const cars = { police: heroCar('police'), vigilante: heroCar('vigilante') }; let car = cars.police; scene.add(cars.police.group, cars.vigilante.group);
   const st = { pos: new THREE.Vector3(31, 0, 3.4), yaw: -Math.PI / 2, speed: 0, steer: 0, roll: 0, pitch: 0, dir: new THREE.Vector3() };
   const B = (i, j, s) => ({ x: (i - 2.5) * P, z: (j - 2.5) * P, half: 22.9, start: s });
-  const robbers = new Robbers(scene, [B(3, 3, 20), B(3, 3, 14), B(3, 2, 104), B(2, 2, 70), B(2, 3, 48), B(3, 2, 98), B(4, 3, 30), B(1, 2, 12)]);
+  let tally = 0, toastT = 0;
+  function caught(hit) { $('tally').textContent = `Robbers caught: ${++tally}`; const t = $('toast'); t.textContent = hit ? 'Got him!' : 'Hands up!'; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600); }
+  const robbers = new Robbers(scene, [B(3, 3, 20), B(3, 3, 14), B(3, 2, 104), B(2, 2, 70), B(2, 3, 48), B(3, 2, 98), B(4, 3, 30), B(1, 2, 12), B(5, 3, 150), B(3, 5, 150)], caught);
   const pipe = new Pipeline(renderer, scene, street);
 
   /* ---------- controls ---------- */
@@ -39,7 +41,7 @@ async function start() {
   const HINT = { look: 'Drag to look around, scroll to zoom', driver: 'Drive with the arrow keys or WASD', chase: 'Drive with the arrow keys or WASD', god: 'Drive with the arrow keys or WASD' };
   function setMode(m) { mode = m; press('mode', m); $('hint').textContent = HINT[m]; cam.snap = true; }
   function setCar(k) { car = cars[k]; for (const c in cars) cars[c].group.visible = c === k; press('car', k); }
-  const cam = { p: new THREE.Vector3(), t: new THREE.Vector3(), snap: true };
+  const cam = { p: new THREE.Vector3(), t: new THREE.Vector3(), snap: true, yaw: 0, lead: 6 };
   $('bar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.mode) setMode(b.dataset.mode); if (b.dataset.car) setCar(b.dataset.car); if (b.dataset.tier) setTier(b.dataset.tier); b.blur(); });
   addEventListener('keydown', (e) => { keys[e.code] = 1; if (/Arrow|Space/.test(e.code) && e.target.tagName !== 'BUTTON') e.preventDefault(); const m = { Digit1: 'look', Digit2: 'driver', Digit3: 'chase', Digit4: 'god' }[e.code]; if (m) setMode(m); if (/Arrow|Key[WASD]/.test(e.code) && mode === 'look') setMode('chase'); });
   addEventListener('keyup', (e) => { keys[e.code] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
@@ -57,9 +59,10 @@ async function start() {
     s.speed += (brake ? -Math.sign(s.speed) * 20 : gas * (gas > 0 ? 9 * (1 - s.speed / 24) : 5)) * dt; if (!gas) s.speed *= Math.exp(-.55 * dt); if (Math.abs(s.speed) < .05 && !gas) s.speed = 0; s.speed = Math.max(-6, s.speed);
     s.steer += (turn * (.56 / (1 + Math.abs(s.speed) * .055)) - s.steer) * Math.min(1, dt * 6);
     s.yaw += Math.tan(s.steer) * s.speed / 3.17 * dt; s.dir.set(-Math.sin(s.yaw), 0, -Math.cos(s.yaw)); s.pos.addScaledVector(s.dir, s.speed * dt);
-    for (const b of city.solids) { const dx = s.pos.x - b.x, dz = s.pos.z - b.z, h = LOT + 1.7, ox = h - Math.abs(dx), oz = h - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) s.pos.x += Math.sign(dx) * ox; else s.pos.z += Math.sign(dz) * oz; s.speed *= Math.exp(-5 * dt); } }
+    // both ends of the car are tested, so the nose stops at a wall or barricade instead of going through
+    for (const e of [1.75, -1.75]) for (const b of city.solids) { const dx = s.pos.x + s.dir.x * e - b.x, dz = s.pos.z + s.dir.z * e - b.z, h = LOT + 1.05, ox = h - Math.abs(dx), oz = h - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) s.pos.x += Math.sign(dx) * ox; else s.pos.z += Math.sign(dz) * oz; s.speed *= Math.exp(-5 * dt); } }
     for (const q of city.parked) { const dx = s.pos.x - q.x, dz = s.pos.z - q.z, d = Math.hypot(dx, dz); if (d < 2.3 && d > .01) { s.pos.x += dx / d * (2.3 - d); s.pos.z += dz / d * (2.3 - d); s.speed *= Math.exp(-5 * dt); } }
-    s.pos.x = Math.max(-PLAY, Math.min(PLAY, s.pos.x)); s.pos.z = Math.max(-PLAY, Math.min(PLAY, s.pos.z));
+    for (const e of [1.75, -1.75]) for (const a of ['x', 'z']) { const q = s.pos[a] + s.dir[a] * e, over = Math.abs(q) - (PLAY - 1.5); if (over > 0) { s.pos[a] -= Math.sign(q) * over; s.speed *= Math.exp(-7 * dt); } }
     const out = (v) => { const m = ((v + P / 2) % P + P) % P - P / 2; return Math.abs(m) > 7; }; const y = out(s.pos.x) && out(s.pos.z) ? .17 : 0; s.pos.y += (y - s.pos.y) * Math.min(1, dt * 14);
     s.roll += (s.steer * s.speed * .022 - s.roll) * Math.min(1, dt * 5); s.pitch += ((s.speed - prev) / Math.max(dt, .001) * .0045 - s.pitch) * Math.min(1, dt * 5);
     car.group.position.copy(s.pos); car.group.rotation.y = s.yaw; car.body.rotation.set(s.pitch, 0, -s.roll); car.rim.rotation.z = s.steer * 4.5;
@@ -77,8 +80,11 @@ async function start() {
     else {
       if (mode === 'look') { if (!ptr.size) orbit.idle += dt; if (orbit.idle > 4) orbit.a += dt * .045; const c = Math.cos(orbit.e) * orbit.r; v.set(s.pos.x + Math.sin(orbit.a) * c, s.pos.y + .75 + Math.sin(orbit.e) * orbit.r, s.pos.z + Math.cos(orbit.a) * c); w.copy(s.pos).setY(s.pos.y + 1.1 + orbit.r * .05); }
       else if (mode === 'chase') { fov = 58 + Math.abs(s.speed) * .35; v.copy(s.pos).addScaledVector(s.dir, -7.4).setY(s.pos.y + 3.1); w.copy(s.pos).addScaledVector(s.dir, 5).setY(s.pos.y + 1.2); }
-      else { fov = 42; far = 600; v.copy(s.pos).add(w.set(0, 74, 30)); w.copy(s.pos).addScaledVector(s.dir, 5 + s.speed * .4); }
-      const k = cam.snap || mode === 'look' ? 1 : 1 - Math.exp(-dt * 7); cam.p.lerp(v, k); cam.t.lerp(w, k); cam.snap = false; camera.position.copy(cam.p); camera.lookAt(cam.t);
+      else { // overhead: the map turns so the car always drives up the screen
+        fov = 42; far = 600; let d = s.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (cam.snap ? 1 : 1 - Math.exp(-dt * 3.2));
+        const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), lead = 6 + Math.max(0, s.speed) * .4; cam.lead = cam.snap ? lead : cam.lead + (lead - cam.lead) * (1 - Math.exp(-dt * 3));
+        v.set(s.pos.x - fx * 26, s.pos.y + 74, s.pos.z - fz * 26); w.set(s.pos.x + fx * cam.lead, 0, s.pos.z + fz * cam.lead); }
+      const k = cam.snap || mode !== 'chase' ? 1 : 1 - Math.exp(-dt * 7); cam.p.lerp(v, k); cam.t.lerp(w, k); cam.snap = false; camera.position.copy(cam.p); camera.lookAt(cam.t);
     }
     scene.fog.density = mode === 'god' ? .0022 : tier === 'quest' ? .0125 : .0085; if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * (dt ? Math.min(1, dt * 5) : 1); camera.updateProjectionMatrix(); } return far;
   }
